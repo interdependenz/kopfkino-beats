@@ -134,7 +134,7 @@ const DEFAULT_SETTINGS = {
   endMode: 'rounds',     // 'rounds' | 'points'
   rounds: 2,
   points: 10,
-  timer: 45,             // Sekunden, 0 = aus
+  timer: 60,             // Sekunden, 0 = aus
   vote: true,            // Publikumsvotum
   guessBonus: true,
   audio: 'host'          // 'host' | 'all'
@@ -840,7 +840,7 @@ function settingsPanel(s) {
     '<div><label>Spielende</label><select data-s="endMode">' + opt('rounds', s.endMode, 'Nach Richter-Runden') + opt('points', s.endMode, 'Bei Zielpunkten') + '</select></div>' +
     (s.endMode === 'rounds' ? '<div><label>Richter-Runden pro Person</label><select data-s="rounds" data-n="1">' + [1, 2, 3].map(n => opt(n, s.rounds, n + '×')).join('') + '</select></div>'
       : '<div><label>Zielpunkte</label><select data-s="points" data-n="1">' + [5, 8, 10, 15, 20].map(n => opt(n, s.points, n)).join('') + '</select></div>') +
-    '<div><label>Zeit zum Legen</label><select data-s="timer" data-n="1">' + [0, 30, 45, 60, 90].map(n => opt(n, s.timer, n ? n + ' s' : 'ohne Limit')).join('') + '</select></div>' +
+    '<div><label>Zeit zum Legen</label><select data-s="timer" data-n="1">' + [0, 30, 45, 60, 90, 120].map(n => opt(n, s.timer, n ? n + ' s' : 'ohne Limit')).join('') + '</select></div>' +
     '<div><label>Musik läuft auf</label><select data-s="audio">' + opt('host', s.audio, 'Tisch-Gerät') + opt('all', s.audio, 'Allen Handys') + '</select></div>' +
     '</div>' +
     '<label class="chk"><input type="checkbox" data-s="vote"' + (s.vote ? ' checked' : '') + '> Publikumsvotum (Richter nominiert 2, die Gruppe entscheidet; ab 4 Karten)</label>' +
