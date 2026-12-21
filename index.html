@@ -54,6 +54,8 @@ textarea{resize:vertical}
 .stage{text-align:center;padding:18px 8px}.stage.slim{padding:8px}
 .bigemoji{font-size:56px}
 .timer{display:inline-block;margin:6px 0;font-size:34px;font-weight:800;color:var(--warn);font-variant-numeric:tabular-nums}
+.timer.fix{position:fixed;top:62px;right:12px;z-index:20;margin:0;font-size:26px;padding:4px 14px;background:#241b47f2;border:1px solid #ffffff2a;border-radius:14px;box-shadow:0 6px 20px #0009}
+.card.swapsel{outline:3px dashed var(--warn);opacity:.65}
 .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0}
 .chipx{background:var(--panel2);padding:6px 12px;border-radius:99px;font-size:14px}.chipx.ok{background:#3ddc9733;color:var(--ok)}
 .eq{display:flex;gap:6px;justify-content:center;height:48px;align-items:flex-end;margin-bottom:8px}
@@ -89,6 +91,7 @@ textarea{resize:vertical}
 // ---- Spiel-Engine (läuft nur auf dem Host, kein DOM) ----
 const HAND_SIZE = 7;
 const JOKER_COOLDOWN = 3;
+const MATCH_P = [0.15, 0.55, 0.30]; // Anteil Hände mit 0 / 1 / 2 passenden Karten
 const MAX_PLAYERS = 10;
 
 function shuffle(arr, rnd) {
@@ -201,6 +204,7 @@ class Game {
       case 'groupcards': return this.groupCards(p, m.cards);
       case 'submit': return this.submit(p, m);
       case 'swap': return this.swap(p);
+      case 'swap2': return this.swapSome(p, m.idx);
       case 'pick': return this.pick(p, m.i);
       case 'nominate': return this.nominate(p, m.a, m.b);
       case 'vote': return this.vote(p, m.i);
@@ -253,7 +257,7 @@ class Game {
     this.judgeIdx = this.nextJudgeIdx();
     const judge = this.players[this.judgeIdx];
     judge.judged++;
-    this.players.forEach(p => { this.draw(p); p.swapped = false; if (p.jokerCd > 0 && p !== judge) p.jokerCd--; });
+    this.players.forEach(p => { this.draw(p); p.swapped = false; p.swapsLeft = 2; if (p.jokerCd > 0 && p !== judge) p.jokerCd--; });
     this.subs = []; this.guesses = {}; this.nominated = []; this.votes = {}; this.result = null; this.song = null;
     this.phase = 'loading';
     this.clearTimer();
@@ -263,6 +267,7 @@ class Game {
       if (token !== this.songToken || this.phase !== 'loading') return;
       if (!song) { this.notice = 'Kein Song gefunden. Es wird neu versucht.'; return this.startRoundRetry(); }
       this.song = song;
+      this.seedHands(song.tags);
       this.phase = 'play';
       this.notice = '';
       this.setDeadline(this.settings.timer ? this.settings.timer * 1000 : 0, () => this.toJudge());
@@ -278,7 +283,7 @@ class Game {
     Promise.resolve(this.env.getSong(this)).then(song => {
       if (token !== this.songToken || this.phase !== 'loading') return;
       if (!song) return this.startRoundRetry();
-      this.song = song; this.phase = 'play'; this.notice = '';
+      this.song = song; this.seedHands(song.tags); this.phase = 'play'; this.notice = '';
       this.setDeadline(this.settings.timer ? this.settings.timer * 1000 : 0, () => this.toJudge());
       this.publish();
     }).catch(() => this.startRoundRetry());
@@ -319,6 +324,41 @@ class Game {
     if (p.points > 0) p.points--;
     this.discard.push(...p.hand);
     p.hand = [];
+    this.draw(p);
+    this.publish();
+  }
+  // Gibt jeder Hand locker 0–2 Karten, die thematisch zum Song passen (Rest bleibt Zufall).
+  // Pro Runde zählt ein zufällig gewähltes Thema des Songs; zu viele passende Karten werden zurückgetauscht.
+  seedHands(tags) {
+    const tagsOf = this.env.cardTags; if (!tagsOf || !tags || !tags.length) return;
+    const rnd = this.env.rnd;
+    const theme = tags[Math.floor(rnd() * tags.length)];
+    const fits = c => (tagsOf(c) || []).includes(theme);
+    const swapIn = (p, wantFit) => {
+      const pool = this.deck.map((c, i) => fits(c) === wantFit ? i : -1).filter(i => i >= 0);
+      const mine = p.hand.map((c, i) => fits(c) !== wantFit ? i : -1).filter(i => i >= 0);
+      if (!pool.length || !mine.length) return false;
+      const di = pool[Math.floor(rnd() * pool.length)], hi = mine[Math.floor(rnd() * mine.length)];
+      const card = this.deck.splice(di, 1)[0], out = p.hand[hi];
+      p.hand[hi] = card;
+      this.deck.splice(Math.floor(rnd() * (this.deck.length + 1)), 0, out);
+      return true;
+    };
+    this.players.forEach((p, pi) => {
+      if (pi === this.judgeIdx || !p.hand.length) return;
+      const r = rnd(), target = r < MATCH_P[0] ? 0 : r < MATCH_P[0] + MATCH_P[1] ? 1 : 2;
+      let have = p.hand.filter(fits).length, guard = 10;
+      while (have < target && guard-- && swapIn(p, true)) have++;
+      while (have > target && guard-- && swapIn(p, false)) have--;
+    });
+  }
+  swapSome(p, idx) {
+    if (this.phase !== 'play' || p === this.players[this.judgeIdx] || p.submitted === this.round) return;
+    if (p.swapsLeft == null) p.swapsLeft = 2;
+    idx = [...new Set([].concat(idx || []).map(Number))].filter(i => Number.isInteger(i) && i >= 0 && i < p.hand.length).slice(0, p.swapsLeft).sort((a, b) => b - a);
+    if (!idx.length) return;
+    idx.forEach(i => { this.discard.push(p.hand[i]); p.hand.splice(i, 1); });
+    p.swapsLeft -= idx.length;
     this.draw(p);
     this.publish();
   }
@@ -456,7 +496,7 @@ class Game {
       id: p.id, name: p.name, points: p.points, hand: p.hand, jokerCd: p.jokerCd,
       isJudge: i === this.judgeIdx && this.phase !== 'lobby',
       submitted: p.submitted === this.round && this.phase !== 'lobby',
-      swapped: p.swapped, own: p.own,
+      swapped: p.swapped, swapsLeft: p.swapsLeft == null ? 2 : p.swapsLeft, own: p.own,
       voted: this.votes[p.id] != null, canVote: this.phase === 'vote' && this.eligibleVoters().includes(p),
       myVote: this.votes[p.id] != null ? this.votes[p.id] : null,
       mySub: this.subs.findIndex(x => x.pid === p.id)
@@ -527,8 +567,8 @@ const Music = (() => {
   }
   function entriesFor(settings) {
     if (settings.playlist === 'eigene') return parseCustom(settings.customList);
-    if (settings.playlist === 'mix') return Object.values(PLAYLISTS).flatMap(p => p.songs.map(([t, a]) => ({ t, a })));
-    return PLAYLISTS[settings.playlist].songs.map(([t, a]) => ({ t, a }));
+    if (settings.playlist === 'mix') return Object.values(PLAYLISTS).flatMap(p => p.songs.map(([t, a, g]) => ({ t, a, tags: g ? g.split(' ') : [] })));
+    return PLAYLISTS[settings.playlist].songs.map(([t, a, g]) => ({ t, a, tags: g ? g.split(' ') : [] }));
   }
   // Wählt zufällig einen noch nicht gespielten Song und sucht ihn. Versucht bis zu 8 Einträge.
   async function nextSong(game) {
@@ -540,7 +580,7 @@ const Music = (() => {
       const e = open.splice(i, 1)[0];
       game.usedSongs.add(e.t + '|' + e.a);
       const r = await lookup(e);
-      if (r) return r;
+      if (r) { r.tags = e.tags || []; return r; }
     }
     return null;
   }
@@ -560,7 +600,7 @@ function getToken() {
   return t;
 }
 
-const ui = { draft: {}, sel: null, sel2: [], err: '', roundKey: '', tab: 'table', jokerOpen: false, audioBlocked: false, startErr: '' };
+const ui = { draft: {}, sel: null, sel2: [], err: '', roundKey: '', tab: 'table', jokerOpen: false, swapMode: false, swapSel: [], audioBlocked: false, startErr: '' };
 const App = { role: null, token: getToken(), name: '', code: '', client: null, conn: null, conns: {}, game: null, state: null, table: null, recvAt: 0, localPlayer: false, status: '' };
 
 // ---------- Audio ----------
@@ -655,6 +695,7 @@ function startHost(client, code) {
 function initGame() {
   App.game = new Game({
     cards: { familie: CARDS_FAMILIE, derb: CARDS_DERB },
+    cardTags: c => CARD_TAGS[c],
     getSong: g => Music.nextSong(g),
     send: (pid, m) => {
       if (pid === App.token && App.localPlayer) return onState(m);
@@ -742,7 +783,7 @@ function onState(st) {
   App.state = st; App.recvAt = Date.now();
   const key = st.round + ':' + st.phase;
   if (key !== ui.roundKey) {
-    ui.roundKey = key; ui.sel = null; ui.sel2 = []; ui.jokerOpen = false;
+    ui.roundKey = key; ui.sel = null; ui.sel2 = []; ui.jokerOpen = false; ui.swapMode = false; ui.swapSel = [];
     if (st.phase === 'play') { ui.draft.guess = ''; ui.draft.joker = ''; }
   }
   maybePlay(st, 'state');
@@ -827,14 +868,14 @@ function tableBody(st) {
     case 'play': {
       const chips = ps.filter(p => !p.judge).map(p => '<span class="chipx ' + (p.submitted ? 'ok' : '') + '">' + (p.submitted ? '✓ ' : '') + esc(p.name) + '</span>').join('');
       return '<div class="stage"><div class="eq"><i></i><i></i><i></i><i></i><i></i></div><h2>Der Song läuft!</h2><p>Richter: <b>' + esc(st.judgeName) + '</b></p>' +
-        '<p class="mut">Legt die Karte, die am besten dazu passt.</p>' + (st.leftMs ? '<div class="timer" data-cd="' + st.leftMs + '"></div>' : '') +
+        '<p class="mut">Legt die Karte, die am besten dazu passt.</p>' + (st.leftMs ? '<div class="timer fix" data-cd="' + st.leftMs + '"></div>' : '') +
         '<div class="chips">' + chips + '</div>' + audioBtn + '</div>' + sb + hostBar;
     }
     case 'judge': case 'vote': {
       const voting = st.phase === 'vote';
       const cards = st.subs.map((t, i) => '<div class="tcard ' + (voting && st.nominated.includes(i) ? 'nom' : (voting ? 'dim' : '')) + '"><span class="no">' + (i + 1) + '</span>' + esc(t) + '</div>').join('');
       const info = voting ? '<p>Die Gruppe stimmt ab: <b>' + st.votedCount + ' / ' + st.eligibleCount + '</b></p>' : '<p><b>' + esc(st.judgeName) + '</b> ' + (st.needsVote ? 'nominiert zwei Favoriten.' : 'wählt den Gewinner.') + '</p>';
-      return '<div class="stage"><h2>' + (voting ? 'Abstimmung' : 'Die Karten') + '</h2>' + info + (voting && st.leftMs ? '<div class="timer" data-cd="' + st.leftMs + '"></div>' : '') + '</div><div class="tcards">' + cards + '</div>' + audioBtn + sb + hostBar;
+      return '<div class="stage"><h2>' + (voting ? 'Abstimmung' : 'Die Karten') + '</h2>' + info + (voting && st.leftMs ? '<div class="timer fix" data-cd="' + st.leftMs + '"></div>' : '') + '</div><div class="tcards">' + cards + '</div>' + audioBtn + sb + hostBar;
     }
     case 'reveal': {
       const r = st.result;
@@ -876,16 +917,23 @@ function phoneBody(st, isHost) {
     }
     case 'loading': return status + '<div class="stage"><div class="bigemoji">🎵</div><h2>Song wird gesucht…</h2></div>' + sb;
     case 'play': {
-      const cd = st.leftMs ? '<div class="timer" data-cd="' + st.leftMs + '"></div>' : '';
+      const cd = st.leftMs ? '<div class="timer fix" data-cd="' + st.leftMs + '"></div>' : '';
       if (y.isJudge) return status + '<div class="stage"><div class="eq"><i></i><i></i><i></i><i></i><i></i></div><h2>Du bist Richter ⚖️</h2><p class="mut">Hör zu. Die anderen legen jetzt ihre Karten.</p>' + cd + '<p>' + st.players.filter(p => p.submitted).length + ' von ' + (st.players.length - 1) + ' abgegeben</p></div>' + audioBtn + replayBtn(isHost) + sb;
       if (y.submitted) return status + '<div class="stage"><div class="bigemoji">✅</div><h2>Karte abgegeben</h2><p class="mut">Warte auf die anderen…</p>' + cd + '</div>' + audioBtn + sb;
-      const hand = y.hand.map((c, i) => '<button class="card ' + (ui.sel === i ? 'sel' : '') + '" data-a="sel" data-i="' + i + '">' + esc(c) + '</button>').join('');
+      const sl = y.swapsLeft == null ? 2 : y.swapsLeft;
+      if (ui.swapMode && !sl) ui.swapMode = false;
+      const hand = y.hand.map((c, i) => ui.swapMode
+        ? '<button class="card ' + (ui.swapSel.includes(i) ? 'swapsel' : '') + '" data-a="swapsel" data-i="' + i + '">' + esc(c) + '</button>'
+        : '<button class="card ' + (ui.sel === i ? 'sel' : '') + '" data-a="sel" data-i="' + i + '">' + esc(c) + '</button>').join('');
+      if (ui.swapMode) return status + '<div class="stage slim"><h2>Karten tauschen</h2><p class="mut">Tippe bis zu ' + sl + ' Karte' + (sl === 1 ? '' : 'n') + ' an, die weg sollen. Kostenlos.</p>' + cd + '</div><div class="hand">' + hand + '</div>' +
+        '<button class="btn big" data-a="swapdo"' + (ui.swapSel.length ? '' : ' disabled') + '>🔁 ' + (ui.swapSel.length || '') + ' tauschen</button><div class="bar"><button class="ghost" data-a="swapcancel">Abbrechen</button></div>' + sb;
       const joker = y.jokerCd > 0 ? '<button class="ghost" disabled>✍️ Joker wieder in ' + y.jokerCd + ' Runden</button>'
         : (ui.jokerOpen ? '<div class="panel"><label>Deine eigene Situation</label><textarea data-d="joker" rows="2" maxlength="140" placeholder="Schreib etwas Passendes…">' + dval('joker') + '</textarea><button class="btn" data-a="joker">Joker legen</button> <button class="ghost" data-a="jokerclose">Abbrechen</button></div>' : '<button class="ghost" data-a="jokeropen">✍️ Joker: eigene Situation schreiben</button>');
       const guess = s.guessBonus ? '<input data-d="guess" maxlength="80" placeholder="🎯 Song erkannt? Titel oder Künstler (+1 Punkt)" value="' + dval('guess') + '">' : '';
       return status + '<div class="stage slim"><h2>Welche Karte passt zum Song?</h2>' + cd + '</div>' + audioBtn + '<div class="hand">' + hand + '</div>' + guess +
         '<button class="btn big" data-a="submit"' + (ui.sel == null ? ' disabled' : '') + '>Karte abgeben</button><div class="bar">' + joker +
-        '<button class="ghost" data-a="swap"' + (y.swapped ? ' disabled' : '') + '>🔄 Neue Karten' + (y.points > 0 ? ' (−1 Punkt)' : '') + '</button></div>' + sb;
+        '<button class="ghost" data-a="swapmode"' + (sl ? '' : ' disabled') + '>🔁 ' + (sl ? sl + ' Karte' + (sl === 1 ? '' : 'n') + ' tauschen (gratis)' : 'Tausch aufgebraucht') + '</button>' +
+        '<button class="ghost" data-a="swap"' + (y.swapped ? ' disabled' : '') + '>🔄 Ganze Hand neu' + (y.points > 0 ? ' (−1 Punkt)' : '') + '</button></div>' + sb;
     }
     case 'judge': {
       const mark = i => (y.mySub === i ? ' mine' : '');
@@ -902,7 +950,7 @@ function phoneBody(st, isHost) {
     case 'vote': {
       const cards = st.nominated.map(i => '<button class="card ' + (y.myVote === i ? 'sel' : '') + '" data-a="vote" data-i="' + i + '"' + (y.canVote && y.myVote == null ? '' : ' disabled') + '>' + esc(st.subs[i]) + (y.mySub === i ? '<div class="by">deine Karte</div>' : '') + '</button>').join('');
       const msg = y.isJudge ? 'Die Gruppe stimmt ab.' : y.canVote ? (y.myVote == null ? 'Welche Karte passt besser?' : 'Danke, Stimme abgegeben.') : 'Deine Karte ist nominiert. Du darfst nicht abstimmen.';
-      return status + '<div class="stage slim"><h2>Abstimmung</h2><p>' + msg + '</p><p class="mut">' + st.votedCount + ' / ' + st.eligibleCount + '</p>' + (st.leftMs ? '<div class="timer" data-cd="' + st.leftMs + '"></div>' : '') + '</div><div class="hand">' + cards + '</div>' + sb;
+      return status + '<div class="stage slim"><h2>Abstimmung</h2><p>' + msg + '</p><p class="mut">' + st.votedCount + ' / ' + st.eligibleCount + '</p>' + (st.leftMs ? '<div class="timer fix" data-cd="' + st.leftMs + '"></div>' : '') + '</div><div class="hand">' + cards + '</div>' + sb;
     }
     case 'reveal': {
       const r = st.result;
@@ -953,6 +1001,10 @@ document.addEventListener('click', e => {
     case 'jokerclose': ui.jokerOpen = false; return render();
     case 'joker': { const t = (ui.draft.joker || '').trim(); if (t.length < 3) return; sendHost({ t: 'submit', joker: t, guess: ui.draft.guess || '' }); ui.jokerOpen = false; return; }
     case 'swap': return sendHost({ t: 'swap' });
+    case 'swapmode': ui.swapMode = true; ui.swapSel = []; ui.sel = null; return render();
+    case 'swapcancel': ui.swapMode = false; ui.swapSel = []; return render();
+    case 'swapsel': { const k = ui.swapSel.indexOf(i), mx = (App.state && App.state.you && App.state.you.swapsLeft != null) ? App.state.you.swapsLeft : 2; if (k >= 0) ui.swapSel.splice(k, 1); else if (ui.swapSel.length < mx) ui.swapSel.push(i); else { ui.swapSel.shift(); ui.swapSel.push(i); } return render(); }
+    case 'swapdo': { const idx = ui.swapSel.slice(); ui.swapMode = false; ui.swapSel = []; sendHost({ t: 'swap2', idx }); return render(); }
     case 'pick': return sendHost({ t: 'pick', i: ui.sel });
     case 'nominate': return sendHost({ t: 'nominate', a: ui.sel2[0], b: ui.sel2[1] });
     case 'vote': return sendHost({ t: 'vote', i });
