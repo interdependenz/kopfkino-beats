@@ -81,7 +81,7 @@ textarea{resize:vertical}
 </head>
 <body>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="data.js"></script>
 <script>
@@ -550,7 +550,6 @@ const Music = (() => {
 
 // ===== ui.js =====
 // ---- Oberfläche und Netzwerk (Tisch-Bildschirm + Handys) ----
-const PREFIX = 'kopfkinobeats-';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -562,7 +561,7 @@ function getToken() {
 }
 
 const ui = { draft: {}, sel: null, sel2: [], err: '', roundKey: '', tab: 'table', jokerOpen: false, audioBlocked: false, startErr: '' };
-const App = { role: null, token: getToken(), name: '', code: '', peer: null, conn: null, conns: {}, game: null, state: null, table: null, recvAt: 0, localPlayer: false, status: '' };
+const App = { role: null, token: getToken(), name: '', code: '', client: null, conn: null, conns: {}, game: null, state: null, table: null, recvAt: 0, localPlayer: false, status: '' };
 
 // ---------- Audio ----------
 function silentWav() {
@@ -599,23 +598,59 @@ function maybePlay(v, source) {
   if (v.phase === 'lobby' || v.phase === 'end') Aud.stop();
 }
 
-// ---------- Netzwerk: Host ----------
+// ---------- Netzwerk (MQTT über WebSocket, öffentlicher Broker) ----------
+// Jeder Raum hat eigene Themen: <raum>/host (Tisch lebt), <raum>/up (Spieler -> Tisch), <raum>/d/<token> (Tisch -> Spieler).
+const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
+const TOPIC = 'kopfkinobeats/v1/';
+function mqttConnect(opts) {
+  return mqtt.connect(BROKER, Object.assign({ clientId: 'kkb-' + Math.random().toString(36).slice(2, 12), clean: true, keepalive: 20, reconnectPeriod: 2000, connectTimeout: 8000 }, opts || {}));
+}
+function jparse(b) { try { return JSON.parse(b.toString()); } catch (e) { return null; } }
 function genCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let s = ''; for (let i = 0; i < 4; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
+
+// ---------- Netzwerk: Host ----------
 function createRoom() {
   Aud.unlock(); ui.err = '';
-  if (typeof Peer === 'undefined') { ui.err = 'Die Verbindungsbibliothek konnte nicht geladen werden. Bitte Internet prüfen und Seite neu laden.'; return render(); }
+  if (typeof mqtt === 'undefined') { ui.err = 'Die Verbindungsbibliothek konnte nicht geladen werden. Bitte Internet prüfen und Seite neu laden.'; return render(); }
   App.status = 'Raum wird erstellt…'; render();
+  let client = null, settled = false;
+  const fail = msg => { settled = true; try { client && client.end(true); } catch (e) { } ui.err = msg; App.status = ''; render(); };
+  const timer = setTimeout(() => { if (!settled) fail('Keine Verbindung zum Vermittlungsserver. Bitte Internet prüfen und es noch einmal versuchen.'); }, 15000);
   (function attempt(n) {
-    const code = genCode();
-    const peer = new Peer(PREFIX + code, { debug: 0 });
-    peer.on('open', () => { App.peer = peer; App.code = code; App.role = 'host'; App.status = ''; initGame(); peer.on('connection', onConn); try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => { }); } catch (e) { } render(); });
-    peer.on('error', e => {
-      if (e.type === 'unavailable-id' && n < 6) { peer.destroy(); return attempt(n + 1); }
-      if (App.role === 'host') return;
-      ui.err = 'Verbindung fehlgeschlagen (' + e.type + ').'; App.status = ''; render();
+    const code = genCode(), T = TOPIC + code;
+    client = mqttConnect({ will: { topic: T + '/host', payload: '', retain: true, qos: 0 } });
+    const mine = client;
+    mine.once('connect', () => {
+      if (settled) return;
+      let taken = false;
+      const probe = (t, b) => { if (t === T + '/host' && b.length) taken = true; };
+      mine.on('message', probe);
+      mine.subscribe(T + '/host', () => {
+        setTimeout(() => {
+          if (settled) return;
+          mine.removeListener('message', probe);
+          if (taken) { try { mine.end(true); } catch (e) { } if (n < 6) return attempt(n + 1); return fail('Kein freier Raumcode gefunden. Bitte noch einmal versuchen.'); }
+          settled = true; clearTimeout(timer);
+          startHost(mine, code);
+        }, 700);
+      });
     });
-    peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) { } });
   })(0);
+}
+function startHost(client, code) {
+  const T = TOPIC + code;
+  App.client = client; App.code = code; App.role = 'host'; App.status = '';
+  const announce = () => { client.publish(T + '/host', JSON.stringify({ ts: Date.now() }), { retain: true, qos: 0 }); client.subscribe(T + '/up', { qos: 1 }); };
+  announce();
+  client.on('connect', announce); // nach einem Verbindungsabbruch wieder anmelden
+  client.on('message', (t, b) => {
+    if (t !== T + '/up') return;
+    const d = jparse(b);
+    if (d && d.from && d.m && typeof d.m === 'object') onUp(String(d.from), d.m);
+  });
+  initGame();
+  try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => { }); } catch (e) { }
+  render();
 }
 function initGame() {
   App.game = new Game({
@@ -629,19 +664,20 @@ function initGame() {
   });
   App.game.publish();
 }
-function onConn(conn) {
-  conn.on('data', m => {
-    if (!m || typeof m !== 'object') return;
-    if (m.t === 'join') {
-      const r = App.game.addPlayer(String(m.token), m.name);
-      if (r.error) { conn.send({ t: 'error', msg: r.error }); setTimeout(() => conn.close(), 400); return; }
-      conn.token = String(m.token); App.conns[conn.token] = conn;
-      App.game.publish();
-    } else if (conn.token) {
-      if (m.t === 'replay') Aud.replay(); else App.game.onMsg(conn.token, m);
-    }
-  });
-  conn.on('close', () => { if (conn.token && App.conns[conn.token] === conn) App.game.setConnected(conn.token, false); });
+function onUp(token, m) {
+  const T = TOPIC + App.code;
+  if (m.t === 'join') {
+    const send = x => { try { App.client.publish(T + '/d/' + token, JSON.stringify(x), { qos: 1 }); } catch (e) { } };
+    const r = App.game.addPlayer(token, m.name);
+    if (r.error) { send({ t: 'error', msg: r.error }); return; }
+    App.conns[token] = { open: true, sid: String(m.sid || ''), send };
+    App.game.publish();
+  } else if (m.t === 'bye') {
+    const c = App.conns[token];
+    if (c && (!m.sid || c.sid === String(m.sid))) { c.open = false; App.game.setConnected(token, false); }
+  } else if (App.conns[token] && App.conns[token].open) {
+    if (m.t === 'replay') Aud.replay(); else App.game.onMsg(token, m);
+  }
 }
 function joinLocal(name) {
   const r = App.game.addPlayer(App.token, name);
@@ -656,32 +692,46 @@ function joinRoom(code, name) {
   code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
   name = String(name || '').trim();
   if (code.length !== 4 || !name) { ui.err = 'Bitte Namen und den 4-stelligen Raumcode eingeben.'; return render(); }
-  if (typeof Peer === 'undefined') { ui.err = 'Die Verbindungsbibliothek konnte nicht geladen werden. Bitte Internet prüfen.'; return render(); }
+  if (typeof mqtt === 'undefined') { ui.err = 'Die Verbindungsbibliothek konnte nicht geladen werden. Bitte Internet prüfen.'; return render(); }
   ui.err = ''; App.role = 'player'; App.code = code; App.name = name; App.state = null; App.status = 'Verbinde…';
   store('ls_name', name);
   try { sessionStorage.setItem('ls_room', code); } catch (e) { }
   render();
-  const peer = new Peer(undefined, { debug: 0 }); App.peer = peer;
-  const giveUp = msg => { try { peer.destroy(); } catch (e) { } App.role = null; App.peer = null; App.state = null; ui.err = msg; App.status = ''; render(); };
-  let closing = false;
-  function connect() {
-    const conn = peer.connect(PREFIX + code, { reliable: true }); App.conn = conn;
-    let opened = false;
-    const t = setTimeout(() => { if (!opened && !App.state) giveUp('Raum nicht gefunden. Stimmt der Code? Läuft der Tisch-Bildschirm noch?'); else if (!opened) { App.status = 'Verbinde neu…'; render(); setTimeout(connect, 2500); } }, 10000);
-    conn.on('open', () => { opened = true; clearTimeout(t); conn.send({ t: 'join', token: App.token, name }); });
-    conn.on('data', m => {
-      if (m.t === 'state') { App.status = ''; onState(m); }
-      else if (m.t === 'error') { closing = true; giveUp(m.msg); }
-    });
-    conn.on('close', () => {
-      clearTimeout(t);
-      if (closing || App.role !== 'player') return;
-      App.status = 'Verbindung verloren, verbinde neu…'; render();
-      setTimeout(() => { if (!closing && App.role === 'player') { if (peer.disconnected) { try { peer.reconnect(); } catch (e) { } } connect(); } }, 2500);
-    });
-  }
-  peer.on('open', connect);
-  peer.on('error', e => { if (e.type === 'peer-unavailable') giveUp('Raum nicht gefunden. Stimmt der Code?'); else if (!App.state) giveUp('Verbindung fehlgeschlagen (' + e.type + ').'); });
+  const T = TOPIC + code, sid = Math.random().toString(36).slice(2, 10);
+  const client = mqttConnect({ will: { topic: T + '/up', payload: JSON.stringify({ from: App.token, m: { t: 'bye', sid } }), qos: 0 } });
+  App.client = client;
+  let closed = false, tries = 0, joinTimer = null;
+  const timers = [];
+  const giveUp = msg => { if (closed) return; closed = true; timers.forEach(clearTimeout); clearTimeout(joinTimer); try { client.end(true); } catch (e) { } App.role = null; App.client = null; App.conn = null; App.state = null; ui.err = msg; App.status = ''; render(); };
+  const sendJoin = () => {
+    if (closed) return;
+    client.publish(T + '/up', JSON.stringify({ from: App.token, m: { t: 'join', token: App.token, name, sid } }), { qos: 1 });
+    clearTimeout(joinTimer);
+    joinTimer = setTimeout(() => {
+      if (closed || App.state) return;
+      if (++tries >= 4) return giveUp('Der Tisch antwortet nicht. Läuft der Tisch-Bildschirm noch? Stimmt der Code?');
+      sendJoin();
+    }, 3000);
+  };
+  App.conn = { get open() { return client.connected; }, send: m => client.publish(T + '/up', JSON.stringify({ from: App.token, m }), { qos: 1 }) };
+  timers.push(setTimeout(() => { if (!client.connected && !App.state) giveUp('Keine Verbindung zum Vermittlungsserver. Bitte Internet prüfen und es noch einmal versuchen.'); }, 12000));
+  let hostSeen = false;
+  client.on('connect', () => {
+    client.subscribe([T + '/host', T + '/d/' + App.token], { qos: 1 });
+    if (!hostSeen) timers.push(setTimeout(() => { if (!hostSeen && !App.state) giveUp('Raum nicht gefunden. Stimmt der Code? Läuft der Tisch-Bildschirm noch?'); }, 5000));
+  });
+  client.on('message', (t, b) => {
+    if (closed) return;
+    if (t === T + '/host') {
+      if (!b.length) { if (App.state) { App.status = 'Tisch nicht erreichbar, warte…'; render(); } return; }
+      hostSeen = true; tries = 0; sendJoin();
+    } else if (t === T + '/d/' + App.token) {
+      const m = jparse(b); if (!m) return;
+      if (m.t === 'state') { App.status = ''; clearTimeout(joinTimer); onState(m); }
+      else if (m.t === 'error') giveUp(m.msg);
+    }
+  });
+  client.on('offline', () => { if (App.state) { App.status = 'Verbindung verloren, verbinde neu…'; render(); } });
 }
 function sendHost(m) {
   if (App.role === 'host') { if (m.t === 'replay') return Aud.replay(); return App.game.onMsg(App.token, m); }
