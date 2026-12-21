@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kopfkino-Beats</title>
+<style>
+:root{--bg:#0f0b1e;--panel:#1a1433;--panel2:#241b47;--txt:#f4f1ff;--mut:#a79fc9;--acc:#ff4fa3;--acc2:#7c5cff;--ok:#3ddc97;--warn:#ffb020;--err:#ff5d6c}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{min-height:100vh;background:radial-gradient(1200px 600px at 80% -10%,#3a1b6b55,transparent),radial-gradient(900px 500px at -10% 110%,#ff4fa322,transparent),var(--bg)}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;position:sticky;top:0;background:#0f0b1ee6;backdrop-filter:blur(8px);z-index:5;border-bottom:1px solid #ffffff12}
+.logo{font-weight:800;letter-spacing:.3px}
+.chip{background:var(--panel2);padding:4px 12px;border-radius:99px;font-size:14px}
+.chip b{letter-spacing:3px;color:var(--acc)}
+.wrap{max-width:1000px;margin:0 auto;padding:16px}
+.wrap.narrow{max-width:460px;padding-top:28px}
+h1{font-size:44px;line-height:1.02;margin:0 0 6px;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{margin:0 0 8px;font-size:22px}h3{margin:0 0 6px;font-size:17px}
+.sub,.mut{color:var(--mut)}.small{font-size:13px;word-break:break-all}.center{text-align:center}
+.panel{background:var(--panel);border:1px solid #ffffff12;border-radius:16px;padding:16px;margin:12px 0}
+label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mut)}
+input:not([type=checkbox]),select,textarea{width:100%;background:#120d26;border:1px solid #ffffff22;border-radius:10px;color:var(--txt);padding:12px;font:inherit}
+input.code{text-transform:uppercase;letter-spacing:8px;font-size:26px;text-align:center}
+textarea{resize:vertical}
+.btn{display:block;width:100%;margin:12px 0 0;border:0;border-radius:12px;padding:14px;font:inherit;font-weight:700;color:#fff;background:linear-gradient(90deg,var(--acc),var(--acc2));cursor:pointer}
+.btn.alt{background:var(--panel2)}.btn.big{padding:18px;font-size:18px}
+.btn:disabled,.ghost:disabled{opacity:.4;cursor:not-allowed}
+.ghost{background:transparent;border:1px solid #ffffff33;color:var(--txt);border-radius:10px;padding:10px 14px;font:inherit;cursor:pointer}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.bar .ghost{flex:1}
+.err{background:#ff5d6c22;border:1px solid var(--err);color:#ffc9ce;padding:10px 12px;border-radius:10px;margin:10px 0}
+.tabs{display:flex;gap:6px;padding:8px 16px 0;max-width:1000px;margin:0 auto}
+.tabs button{flex:1;padding:10px;border-radius:10px 10px 0 0;border:0;background:var(--panel);color:var(--mut);font:inherit;font-weight:700}
+.tabs button.on{background:var(--panel2);color:var(--txt)}
+.lobby{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media(max-width:700px){.lobby{grid-template-columns:1fr}h1{font-size:38px}}
+.join{text-align:center;background:var(--panel);border-radius:16px;padding:18px;margin:12px 0}
+.bigcode{font-size:72px;font-weight:900;letter-spacing:14px;color:var(--acc);line-height:1}
+.qr svg{width:180px;height:180px;background:#fff;border-radius:8px;margin-top:10px}
+.pl{display:flex;align-items:center;padding:6px 0;border-bottom:1px solid #ffffff10;gap:6px}
+.x{margin-left:auto;background:transparent;border:0;color:var(--mut);cursor:pointer}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+.chk{display:flex;gap:8px;align-items:flex-start;color:var(--txt);font-size:14px}
+.chk input{margin-top:3px}
+.stage{text-align:center;padding:18px 8px}.stage.slim{padding:8px}
+.bigemoji{font-size:56px}
+.timer{display:inline-block;margin:6px 0;font-size:34px;font-weight:800;color:var(--warn);font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0}
+.chipx{background:var(--panel2);padding:6px 12px;border-radius:99px;font-size:14px}.chipx.ok{background:#3ddc9733;color:var(--ok)}
+.eq{display:flex;gap:6px;justify-content:center;height:48px;align-items:flex-end;margin-bottom:8px}
+.eq i{display:block;width:10px;background:linear-gradient(var(--acc),var(--acc2));border-radius:3px;animation:eq 1s ease-in-out infinite}
+.eq i:nth-child(1){animation-delay:-.9s}.eq i:nth-child(2){animation-delay:-.6s}.eq i:nth-child(3){animation-delay:-.3s}.eq i:nth-child(4){animation-delay:-.75s}.eq i:nth-child(5){animation-delay:-.45s}
+@keyframes eq{0%,100%{height:8px}50%{height:46px}}
+.hand{display:grid;gap:10px;margin:12px 0}
+.card{display:block;width:100%;text-align:left;background:var(--panel2);color:var(--txt);border:2px solid transparent;border-radius:14px;padding:14px;font:inherit;cursor:pointer;position:relative}
+.card.sel{border-color:var(--acc);background:#3b1e5e}
+.card.ro{cursor:default}.card.win{border-color:var(--ok);background:#14392f}.card.mine{border-color:var(--acc2)}
+.card:disabled{opacity:.8}
+.by{font-size:12px;color:var(--mut);margin-top:6px}
+.tcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:12px 0}
+.tcard{background:var(--panel2);border-radius:16px;padding:18px;font-size:20px;position:relative;border:2px solid transparent}
+.tcard .no{display:inline-block;background:var(--acc);color:#fff;font-weight:800;border-radius:8px;padding:0 8px;margin-right:8px}
+.tcard.nom{border-color:var(--acc)}.tcard.dim{opacity:.6}.tcard.win{border-color:var(--ok);background:#14392f;opacity:1}
+.songbox{display:flex;gap:14px;align-items:center;background:var(--panel);border-radius:14px;padding:12px;margin:12px 0;justify-content:center}
+.songbox img{width:84px;height:84px;border-radius:10px;object-fit:cover}
+.score{background:var(--panel);border-radius:14px;padding:8px 12px;margin:14px 0}
+.srow{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #ffffff10}.srow:last-child{border:0}
+.srow.judge{color:var(--acc)}.srow.off{opacity:.45}
+.me{text-align:center;color:var(--mut);margin-bottom:6px}
+.rank{display:flex;justify-content:space-between;padding:12px;font-size:20px;border-bottom:1px solid #ffffff10}.rank.r0{color:#ffd54a;font-size:26px;font-weight:800}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="data.js"></script>
+<script>
+// ===== engine.js =====
+// ---- Spiel-Engine (läuft nur auf dem Host, kein DOM) ----
+const HAND_SIZE = 7;
+const JOKER_COOLDOWN = 3;
+const MAX_PLAYERS = 10;
+
+function shuffle(arr, rnd) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function norm(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/[^a-z0-9ß ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function tokensHit(g, ref) {
+  const toks = ref.split(' ').filter(t => t.length > 2);
+  if (!toks.length) return false;
+  const hit = toks.filter(t => g.includes(t)).length;
+  return hit >= Math.ceil(toks.length * 0.6);
+}
+function guessMatches(guess, song) {
+  const g = norm(guess);
+  if (g.length < 3 || !song) return false;
+  const t = norm(song.title);
+  const a = norm(String(song.artist || '').split(/ feat\.| ft\.| & |,/)[0]);
+  if (t && (g === t || (t.length >= 4 && g.includes(t)) || tokensHit(g, t))) return true;
+  if (a && (g === a || (a.length >= 3 && g.includes(a)) || tokensHit(g, a))) return true;
+  return false;
+}
+function cleanText(s, min, max) {
+  s = String(s || '').replace(/\s+/g, ' ').trim();
+  if (s.length < min) return null;
+  return s.slice(0, max);
+}
+
+const DEFAULT_SETTINGS = {
+  mode: 'derb',          // 'familie' | 'derb' | 'mix'
+  playlist: 'party',     // Schlüssel aus PLAYLISTS oder 'eigene'
+  customList: '',
+  endMode: 'rounds',     // 'rounds' | 'points'
+  rounds: 2,
+  points: 10,
+  timer: 45,             // Sekunden, 0 = aus
+  vote: true,            // Publikumsvotum
+  guessBonus: true,
+  audio: 'host'          // 'host' | 'all'
+};
+
+class Game {
+  constructor(env) {
+    // env: { cards:{familie,derb}, getSong(game)->Promise, send(pid,msg), onTable(view), now(), setTimer(fn,ms), clearTimer(id), rnd() }
+    this.env = Object.assign({ now: () => Date.now(), setTimer: (f, ms) => setTimeout(f, ms), clearTimer: id => clearTimeout(id), rnd: () => Math.random() }, env);
+    this.settings = Object.assign({}, DEFAULT_SETTINGS);
+    this.players = [];
+    this.phase = 'lobby';
+    this.round = 0;
+    this.judgeIdx = -1;
+    this.subs = [];
+    this.guesses = {};
+    this.nominated = [];
+    this.votes = {};
+    this.song = null;
+    this.result = null;
+    this.deadline = 0;
+    this.timerId = null;
+    this.deck = [];
+    this.discard = [];
+    this.usedSongs = new Set();
+    this.songToken = 0;
+    this.notice = '';
+  }
+
+  // ---------- Spieler ----------
+  find(pid) { return this.players.find(p => p.id === pid); }
+  addPlayer(token, name, conn) {
+    name = cleanText(name, 1, 18);
+    if (!name) return { error: 'Bitte gib einen Namen ein.' };
+    let p = this.find(token);
+    if (p) { p.connected = true; this.publish(); return { player: p, rejoined: true }; }
+    if (this.phase !== 'lobby') return { error: 'Das Spiel läuft schon. Neue Spieler können erst in der nächsten Partie beitreten.' };
+    if (this.players.length >= MAX_PLAYERS) return { error: 'Der Raum ist voll (max. ' + MAX_PLAYERS + ').' };
+    if (this.players.some(x => norm(x.name) === norm(name))) return { error: 'Der Name ist schon vergeben.' };
+    p = { id: token, name, points: 0, hand: [], jokerCd: 0, judged: 0, connected: true, own: [], swapped: false, host: false };
+    this.players.push(p);
+    this.publish();
+    return { player: p };
+  }
+  setConnected(pid, v) {
+    const p = this.find(pid); if (!p) return;
+    p.connected = v;
+    if (!v && this.phase === 'lobby') this.players = this.players.filter(x => x !== p);
+    if (!v) this.checkProgress();
+    this.publish();
+  }
+  kick(pid) {
+    if (this.phase !== 'lobby') return;
+    this.players = this.players.filter(p => p.id !== pid);
+    this.publish();
+  }
+  setSettings(s) {
+    if (this.phase !== 'lobby') return;
+    Object.assign(this.settings, s);
+    this.publish();
+  }
+
+  // ---------- Nachrichten ----------
+  onMsg(pid, m) {
+    const p = this.find(pid); if (!p || !m) return;
+    switch (m.t) {
+      case 'groupcards': return this.groupCards(p, m.cards);
+      case 'submit': return this.submit(p, m);
+      case 'swap': return this.swap(p);
+      case 'pick': return this.pick(p, m.i);
+      case 'nominate': return this.nominate(p, m.a, m.b);
+      case 'vote': return this.vote(p, m.i);
+      case 'next': return this.next(p);
+      case 'replay': return this.publish(true);
+    }
+  }
+  groupCards(p, cards) {
+    if (this.phase !== 'lobby' || !Array.isArray(cards)) return;
+    p.own = cards.map(c => cleanText(c, 5, 140)).filter(Boolean).slice(0, 3);
+    this.publish();
+  }
+
+  // ---------- Spielstart ----------
+  start() {
+    const active = this.players.filter(p => p.connected);
+    if (this.phase !== 'lobby' || active.length < 3) return false;
+    this.players = active;
+    const pool = [];
+    const c = this.env.cards;
+    if (this.settings.mode !== 'derb') pool.push(...c.familie);
+    if (this.settings.mode !== 'familie') pool.push(...c.derb);
+    this.players.forEach(p => p.own.forEach(t => { pool.push(t); pool.push(t); })); // Gruppenkarten kommen doppelt vor
+    this.deck = shuffle(pool, this.env.rnd);
+    this.discard = [];
+    this.players.forEach(p => { p.points = 0; p.judged = 0; p.jokerCd = 0; p.hand = []; });
+    this.round = 0;
+    this.judgeIdx = Math.floor(this.env.rnd() * this.players.length) - 1;
+    this.usedSongs = new Set();
+    this.startRound();
+    return true;
+  }
+  draw(p) {
+    while (p.hand.length < HAND_SIZE) {
+      if (!this.deck.length) { this.deck = shuffle(this.discard, this.env.rnd); this.discard = []; }
+      if (!this.deck.length) break;
+      p.hand.push(this.deck.pop());
+    }
+  }
+  nextJudgeIdx() {
+    const n = this.players.length;
+    for (let k = 1; k <= n; k++) {
+      const i = (this.judgeIdx + k + n) % n;
+      if (this.players[i].connected) return i;
+    }
+    return this.judgeIdx;
+  }
+  startRound() {
+    this.round++;
+    this.judgeIdx = this.nextJudgeIdx();
+    const judge = this.players[this.judgeIdx];
+    judge.judged++;
+    this.players.forEach(p => { this.draw(p); p.swapped = false; if (p.jokerCd > 0 && p !== judge) p.jokerCd--; });
+    this.subs = []; this.guesses = {}; this.nominated = []; this.votes = {}; this.result = null; this.song = null;
+    this.phase = 'loading';
+    this.clearTimer();
+    this.publish();
+    const token = ++this.songToken;
+    Promise.resolve(this.env.getSong(this)).then(song => {
+      if (token !== this.songToken || this.phase !== 'loading') return;
+      if (!song) { this.notice = 'Kein Song gefunden. Es wird neu versucht.'; return this.startRoundRetry(); }
+      this.song = song;
+      this.phase = 'play';
+      this.notice = '';
+      this.setDeadline(this.settings.timer ? this.settings.timer * 1000 : 0, () => this.toJudge());
+      this.publish();
+    }).catch(() => { this.notice = 'Song konnte nicht geladen werden.'; this.startRoundRetry(); });
+  }
+  startRoundRetry() {
+    this.retryId = this.env.setTimer(() => { if (this.phase === 'loading') this.reloadSong(); }, 1500);
+    this.publish();
+  }
+  reloadSong() {
+    const token = ++this.songToken;
+    Promise.resolve(this.env.getSong(this)).then(song => {
+      if (token !== this.songToken || this.phase !== 'loading') return;
+      if (!song) return this.startRoundRetry();
+      this.song = song; this.phase = 'play'; this.notice = '';
+      this.setDeadline(this.settings.timer ? this.settings.timer * 1000 : 0, () => this.toJudge());
+      this.publish();
+    }).catch(() => this.startRoundRetry());
+  }
+
+  // ---------- Timer ----------
+  clearTimer() { if (this.timerId) { this.env.clearTimer(this.timerId); this.timerId = null; } this.deadline = 0; }
+  setDeadline(ms, fn) {
+    this.clearTimer();
+    if (!ms) return;
+    this.deadline = this.env.now() + ms;
+    this.timerId = this.env.setTimer(() => { this.timerId = null; fn(); }, ms);
+  }
+
+  // ---------- Karten legen ----------
+  submit(p, m) {
+    if (this.phase !== 'play' || p === this.players[this.judgeIdx] || p.submitted === this.round) return;
+    let text, joker = false;
+    if (m.joker != null) {
+      if (p.jokerCd > 0) return;
+      text = cleanText(m.joker, 3, 140); if (!text) return;
+      joker = true; p.jokerCd = JOKER_COOLDOWN + 1;
+    } else {
+      const i = Number(m.idx);
+      if (!Number.isInteger(i) || i < 0 || i >= p.hand.length) return;
+      text = p.hand.splice(i, 1)[0];
+      this.discard.push(text);
+    }
+    p.submitted = this.round;
+    this.subs.push({ pid: p.id, text, joker });
+    if (this.settings.guessBonus && m.guess) this.guesses[p.id] = String(m.guess).slice(0, 80);
+    this.checkProgress();
+    this.publish();
+  }
+  swap(p) {
+    if (this.phase !== 'play' || p === this.players[this.judgeIdx] || p.submitted === this.round || p.swapped) return;
+    p.swapped = true;
+    if (p.points > 0) p.points--;
+    this.discard.push(...p.hand);
+    p.hand = [];
+    this.draw(p);
+    this.publish();
+  }
+  checkProgress() {
+    if (this.phase === 'play') {
+      const voters = this.players.filter((p, i) => i !== this.judgeIdx && p.connected);
+      if (voters.length && voters.every(p => p.submitted === this.round)) this.toJudge();
+    } else if (this.phase === 'vote') {
+      if (this.eligibleVoters().every(p => this.votes[p.id] != null)) this.resolveVote();
+    }
+  }
+  toJudge() {
+    if (this.phase !== 'play') return;
+    this.clearTimer();
+    if (this.subs.length === 0) {
+      this.result = { none: true };
+      this.phase = 'reveal';
+      this.publish();
+      return;
+    }
+    this.subs = shuffle(this.subs, this.env.rnd);
+    this.phase = 'judge';
+    this.publish();
+  }
+  needsVote() { return this.settings.vote && this.subs.length >= 4; }
+
+  // ---------- Richter ----------
+  isJudge(p) { return p === this.players[this.judgeIdx]; }
+  pick(p, i) {
+    if (this.phase !== 'judge' || !this.isJudge(p) || this.needsVote()) return;
+    if (!Number.isInteger(i) || i < 0 || i >= this.subs.length) return;
+    this.resolve(i, 'judge');
+  }
+  nominate(p, a, b) {
+    if (this.phase !== 'judge' || !this.isJudge(p) || !this.needsVote()) return;
+    if (![a, b].every(i => Number.isInteger(i) && i >= 0 && i < this.subs.length) || a === b) return;
+    this.nominated = [a, b];
+    this.phase = 'vote';
+    this.setDeadline(25000, () => this.resolveVote());
+    this.publish();
+    this.checkProgress();
+  }
+  eligibleVoters() {
+    const authors = this.nominated.map(i => this.subs[i].pid);
+    return this.players.filter((p, i) => i !== this.judgeIdx && p.connected && !authors.includes(p.id));
+  }
+  vote(p, i) {
+    if (this.phase !== 'vote' || !this.nominated.includes(i)) return;
+    if (!this.eligibleVoters().includes(p)) return;
+    this.votes[p.id] = i;
+    this.publish();
+    this.checkProgress();
+  }
+  resolveVote() {
+    if (this.phase !== 'vote') return;
+    const [a, b] = this.nominated;
+    const ca = Object.values(this.votes).filter(v => v === a).length;
+    const cb = Object.values(this.votes).filter(v => v === b).length;
+    this.resolve(cb > ca ? b : a, 'vote', { [a]: ca, [b]: cb });
+  }
+  resolve(i, how, tally) {
+    this.clearTimer();
+    const sub = this.subs[i];
+    const winner = this.find(sub.pid);
+    const gain = this.subs.length;
+    winner.points += gain;
+    const guessers = [];
+    if (this.settings.guessBonus) {
+      for (const [pid, g] of Object.entries(this.guesses)) {
+        if (guessMatches(g, this.song)) { const gp = this.find(pid); if (gp) { gp.points += 1; guessers.push(gp.name); } }
+      }
+    }
+    this.result = { winnerIdx: i, winnerName: winner.name, text: sub.text, joker: sub.joker, gain, how, tally: tally || null, guessers };
+    this.phase = 'reveal';
+    this.publish();
+  }
+
+  // ---------- Weiter / Ende ----------
+  isOver() {
+    const s = this.settings;
+    if (s.endMode === 'points') return this.players.some(p => p.points >= s.points);
+    return this.players.every(p => p.judged >= s.rounds || !p.connected);
+  }
+  next(p) {
+    if (this.phase !== 'reveal') return;
+    if (p && !p.host && !this.isJudge(p)) return;
+    if (this.isOver()) { this.phase = 'end'; this.clearTimer(); this.publish(); return; }
+    this.startRound();
+  }
+  skipRound() { // nur Host: Runde überspringen, z. B. wenn der Richter weg ist
+    if (!['play', 'judge', 'vote', 'loading'].includes(this.phase)) return;
+    this.songToken++; this.clearTimer();
+    this.players[this.judgeIdx].judged--;
+    this.startRound();
+  }
+  newGame() {
+    this.songToken++; this.clearTimer();
+    this.phase = 'lobby'; this.round = 0; this.result = null; this.subs = []; this.song = null;
+    this.players = this.players.filter(p => p.connected);
+    this.players.forEach(p => { p.points = 0; p.judged = 0; p.hand = []; p.own = []; });
+    this.publish();
+  }
+
+  // ---------- Ansichten ----------
+  publicPlayers() {
+    return this.players.map((p, i) => ({
+      name: p.name, points: p.points, connected: p.connected, judge: this.phase !== 'lobby' && i === this.judgeIdx,
+      submitted: this.phase === 'play' && p.submitted === this.round, hasOwn: p.own.length > 0, host: !!p.host
+    }));
+  }
+  tableView() {
+    const s = this.settings;
+    const reveal = this.phase === 'reveal' || this.phase === 'end';
+    const eligible = this.phase === 'vote' ? this.eligibleVoters().length : 0;
+    return {
+      t: 'state', phase: this.phase, round: this.round, settings: s, notice: this.notice,
+      judgeName: this.judgeIdx >= 0 && this.players[this.judgeIdx] ? this.players[this.judgeIdx].name : '',
+      players: this.publicPlayers(),
+      leftMs: this.deadline ? Math.max(0, this.deadline - this.env.now()) : 0,
+      subs: ['judge', 'vote', 'reveal'].includes(this.phase) ? this.subs.map(x => x.text) : [],
+      subCount: this.subs.length,
+      nominated: this.nominated, needsVote: this.needsVote(),
+      votedCount: Object.keys(this.votes).length, eligibleCount: eligible,
+      songUrl: this.song ? this.song.previewUrl : null,
+      song: reveal && this.song ? { title: this.song.title, artist: this.song.artist, art: this.song.art } : null,
+      result: this.result,
+      authors: reveal && this.result && !this.result.none ? this.subs.map(x => ({ name: (this.find(x.pid) || {}).name, joker: x.joker })) : null,
+      over: this.phase === 'reveal' ? this.isOver() : false
+    };
+  }
+  playerView(p) {
+    const v = this.tableView();
+    const i = this.players.indexOf(p);
+    v.you = {
+      id: p.id, name: p.name, points: p.points, hand: p.hand, jokerCd: p.jokerCd,
+      isJudge: i === this.judgeIdx && this.phase !== 'lobby',
+      submitted: p.submitted === this.round && this.phase !== 'lobby',
+      swapped: p.swapped, own: p.own,
+      voted: this.votes[p.id] != null, canVote: this.phase === 'vote' && this.eligibleVoters().includes(p),
+      myVote: this.votes[p.id] != null ? this.votes[p.id] : null,
+      mySub: this.subs.findIndex(x => x.pid === p.id)
+    };
+    return v;
+  }
+  publish() {
+    if (this.env.onTable) this.env.onTable(this.tableView());
+    this.players.forEach(p => { if (p.connected) this.env.send(p.id, this.playerView(p)); });
+  }
+}
+
+
+
+// ===== songs.js =====
+// ---- Musikquellen (austauschbar): iTunes-Suche und Deezer, nur 30-Sekunden-Vorschau, kein Konto nötig ----
+const Music = (() => {
+  let jsonpCount = 0;
+  function jsonp(url, param) {
+    return new Promise((resolve, reject) => {
+      const cb = '__ls_cb' + (++jsonpCount) + '_' + Date.now();
+      const s = document.createElement('script');
+      const t = setTimeout(() => { cleanup(); reject(new Error('timeout')); }, 8000);
+      function cleanup() { clearTimeout(t); delete window[cb]; s.remove(); }
+      window[cb] = d => { cleanup(); resolve(d); };
+      s.onerror = () => { cleanup(); reject(new Error('jsonp')); };
+      s.src = url + (url.includes('?') ? '&' : '?') + param + '=' + cb;
+      document.head.appendChild(s);
+    });
+  }
+  const normL = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/[^a-z0-9ß ]/g, ' ').replace(/\s+/g, ' ').trim();
+  function matches(entry, trackName, artistName) {
+    const t = normL(entry.t), a = normL(String(entry.a).split(/ feat\.| ft\.| & |,/)[0]);
+    const tn = normL(trackName), an = normL(artistName);
+    const tOk = tn.includes(t) || t.includes(tn);
+    const aOk = !a || an.includes(a) || a.includes(an);
+    return tOk && aOk;
+  }
+  async function itunes(entry) {
+    const term = encodeURIComponent(entry.t + ' ' + entry.a);
+    const url = 'https://itunes.apple.com/search?term=' + term + '&media=music&entity=song&limit=15&country=DE';
+    let data;
+    try { const r = await fetch(url); data = await r.json(); }
+    catch (e) { data = await jsonp(url, 'callback'); }
+    const hit = (data.results || []).find(r => r.previewUrl && (entry.free || matches(entry, r.trackName, r.artistName)));
+    if (!hit) return null;
+    return { title: hit.trackName, artist: hit.artistName, previewUrl: hit.previewUrl, art: (hit.artworkUrl100 || '').replace('100x100', '400x400') };
+  }
+  async function deezer(entry) {
+    const q = encodeURIComponent(entry.t + ' ' + entry.a);
+    const data = await jsonp('https://api.deezer.com/search?q=' + q + '&limit=15&output=jsonp', 'callback');
+    const hit = (data.data || []).find(r => r.preview && (entry.free || matches(entry, r.title, r.artist && r.artist.name)));
+    if (!hit) return null;
+    return { title: hit.title, artist: hit.artist.name, previewUrl: hit.preview, art: hit.album && (hit.album.cover_big || hit.album.cover_medium) };
+  }
+  async function lookup(entry) {
+    for (const src of [itunes, deezer]) {
+      try { const r = await src(entry); if (r) return r; } catch (e) { /* nächste Quelle */ }
+    }
+    return null;
+  }
+  function parseCustom(text) {
+    return String(text || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+      const m = l.split(/\s+[-–—]\s+/);
+      return m.length >= 2 ? { t: m[0].trim(), a: m.slice(1).join(' ').trim() } : { t: l, a: '', free: true };
+    });
+  }
+  function entriesFor(settings) {
+    if (settings.playlist === 'eigene') return parseCustom(settings.customList);
+    if (settings.playlist === 'mix') return Object.values(PLAYLISTS).flatMap(p => p.songs.map(([t, a]) => ({ t, a })));
+    return PLAYLISTS[settings.playlist].songs.map(([t, a]) => ({ t, a }));
+  }
+  // Wählt zufällig einen noch nicht gespielten Song und sucht ihn. Versucht bis zu 8 Einträge.
+  async function nextSong(game) {
+    let entries = entriesFor(game.settings);
+    let open = entries.filter(e => !game.usedSongs.has(e.t + '|' + e.a));
+    if (!open.length) { game.usedSongs.clear(); open = entries; }
+    for (let k = 0; k < 8 && open.length; k++) {
+      const i = Math.floor(Math.random() * open.length);
+      const e = open.splice(i, 1)[0];
+      game.usedSongs.add(e.t + '|' + e.a);
+      const r = await lookup(e);
+      if (r) return r;
+    }
+    return null;
+  }
+  return { nextSong, lookup, parseCustom, entriesFor };
+})();
+
+
+// ===== ui.js =====
+// ---- Oberfläche und Netzwerk (Tisch-Bildschirm + Handys) ----
+const PREFIX = 'kopfkinobeats-';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+function getToken() {
+  let t = null;
+  try { t = sessionStorage.getItem('ls_token'); } catch (e) { }
+  if (!t) { t = 'p' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); try { sessionStorage.setItem('ls_token', t); } catch (e) { } }
+  return t;
+}
+
+const ui = { draft: {}, sel: null, sel2: [], err: '', roundKey: '', tab: 'table', jokerOpen: false, audioBlocked: false, startErr: '' };
+const App = { role: null, token: getToken(), name: '', code: '', peer: null, conn: null, conns: {}, game: null, state: null, table: null, recvAt: 0, localPlayer: false, status: '' };
+
+// ---------- Audio ----------
+function silentWav() {
+  const n = 800, b = new Uint8Array(44 + n * 2), dv = new DataView(b.buffer);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+  w(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+  dv.setUint16(22, 1, true); dv.setUint32(24, 8000, true); dv.setUint32(28, 16000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+  w(36, 'data'); dv.setUint32(40, n * 2, true);
+  let s = ''; b.forEach(x => s += String.fromCharCode(x));
+  return 'data:audio/wav;base64,' + btoa(s);
+}
+const Aud = {
+  el: new Audio(), unlocked: false, url: null, lastRound: -1,
+  unlock() {
+    if (this.unlocked) return;
+    this.el.src = silentWav();
+    this.el.play().then(() => { this.unlocked = true; this.el.pause(); }).catch(() => { });
+  },
+  play(url) {
+    this.url = url || this.url; if (!this.url) return;
+    this.el.src = this.url; this.el.currentTime = 0;
+    return this.el.play().then(() => { if (ui.audioBlocked) { ui.audioBlocked = false; render(); } })
+      .catch(() => { ui.audioBlocked = true; render(); });
+  },
+  replay() { return this.play(this.url); },
+  stop() { try { this.el.pause(); } catch (e) { } }
+};
+document.addEventListener('click', () => Aud.unlock());
+document.addEventListener('touchend', () => Aud.unlock());
+function maybePlay(v, source) {
+  const a = v.settings.audio;
+  const here = (App.role === 'host' && source === 'table' && a === 'host') || (a === 'all' && source === 'state');
+  if (v.phase === 'play' && v.songUrl && here && Aud.lastRound !== v.round + ':' + source) { Aud.lastRound = v.round + ':' + source; Aud.play(v.songUrl); }
+  if (v.phase === 'lobby' || v.phase === 'end') Aud.stop();
+}
+
+// ---------- Netzwerk: Host ----------
+function genCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let s = ''; for (let i = 0; i < 4; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
+function createRoom() {
+  Aud.unlock(); ui.err = '';
+  if (typeof Peer === 'undefined') { ui.err = 'Die Verbindungsbibliothek konnte nicht geladen werden. Bitte Internet prüfen und Seite neu laden.'; return render(); }
+  App.status = 'Raum wird erstellt…'; render();
+  (function attempt(n) {
+    const code = genCode();
+    const peer = new Peer(PREFIX + code, { debug: 0 });
+    peer.on('open', () => { App.peer = peer; App.code = code; App.role = 'host'; App.status = ''; initGame(); peer.on('connection', onConn); try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => { }); } catch (e) { } render(); });
+    peer.on('error', e => {
+      if (e.type === 'unavailable-id' && n < 6) { peer.destroy(); return attempt(n + 1); }
+      if (App.role === 'host') return;
+      ui.err = 'Verbindung fehlgeschlagen (' + e.type + ').'; App.status = ''; render();
+    });
+    peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) { } });
+  })(0);
+}
+function initGame() {
+  App.game = new Game({
+    cards: { familie: CARDS_FAMILIE, derb: CARDS_DERB },
+    getSong: g => Music.nextSong(g),
+    send: (pid, m) => {
+      if (pid === App.token && App.localPlayer) return onState(m);
+      const c = App.conns[pid]; if (c && c.open) c.send(m);
+    },
+    onTable: v => { App.table = v; App.recvAt = Date.now(); maybePlay(v, 'table'); render(); }
+  });
+  App.game.publish();
+}
+function onConn(conn) {
+  conn.on('data', m => {
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'join') {
+      const r = App.game.addPlayer(String(m.token), m.name);
+      if (r.error) { conn.send({ t: 'error', msg: r.error }); setTimeout(() => conn.close(), 400); return; }
+      conn.token = String(m.token); App.conns[conn.token] = conn;
+      App.game.publish();
+    } else if (conn.token) {
+      if (m.t === 'replay') Aud.replay(); else App.game.onMsg(conn.token, m);
+    }
+  });
+  conn.on('close', () => { if (conn.token && App.conns[conn.token] === conn) App.game.setConnected(conn.token, false); });
+}
+function joinLocal(name) {
+  const r = App.game.addPlayer(App.token, name);
+  if (r.error) { ui.err = r.error; return render(); }
+  r.player.host = true; App.localPlayer = true; App.name = name; ui.err = '';
+  App.game.publish();
+}
+
+// ---------- Netzwerk: Spieler ----------
+function joinRoom(code, name) {
+  Aud.unlock();
+  code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
+  name = String(name || '').trim();
+  if (code.length !== 4 || !name) { ui.err = 'Bitte Namen und den 4-stelligen Raumcode eingeben.'; return render(); }
+  if (typeof Peer === 'undefined') { ui.err = 'Die Verbindungsbibliothek konnte nicht geladen werden. Bitte Internet prüfen.'; return render(); }
+  ui.err = ''; App.role = 'player'; App.code = code; App.name = name; App.state = null; App.status = 'Verbinde…';
+  store('ls_name', name);
+  try { sessionStorage.setItem('ls_room', code); } catch (e) { }
+  render();
+  const peer = new Peer(undefined, { debug: 0 }); App.peer = peer;
+  const giveUp = msg => { try { peer.destroy(); } catch (e) { } App.role = null; App.peer = null; App.state = null; ui.err = msg; App.status = ''; render(); };
+  let closing = false;
+  function connect() {
+    const conn = peer.connect(PREFIX + code, { reliable: true }); App.conn = conn;
+    let opened = false;
+    const t = setTimeout(() => { if (!opened && !App.state) giveUp('Raum nicht gefunden. Stimmt der Code? Läuft der Tisch-Bildschirm noch?'); else if (!opened) { App.status = 'Verbinde neu…'; render(); setTimeout(connect, 2500); } }, 10000);
+    conn.on('open', () => { opened = true; clearTimeout(t); conn.send({ t: 'join', token: App.token, name }); });
+    conn.on('data', m => {
+      if (m.t === 'state') { App.status = ''; onState(m); }
+      else if (m.t === 'error') { closing = true; giveUp(m.msg); }
+    });
+    conn.on('close', () => {
+      clearTimeout(t);
+      if (closing || App.role !== 'player') return;
+      App.status = 'Verbindung verloren, verbinde neu…'; render();
+      setTimeout(() => { if (!closing && App.role === 'player') { if (peer.disconnected) { try { peer.reconnect(); } catch (e) { } } connect(); } }, 2500);
+    });
+  }
+  peer.on('open', connect);
+  peer.on('error', e => { if (e.type === 'peer-unavailable') giveUp('Raum nicht gefunden. Stimmt der Code?'); else if (!App.state) giveUp('Verbindung fehlgeschlagen (' + e.type + ').'); });
+}
+function sendHost(m) {
+  if (App.role === 'host') { if (m.t === 'replay') return Aud.replay(); return App.game.onMsg(App.token, m); }
+  if (App.conn && App.conn.open) App.conn.send(m);
+}
+
+function onState(st) {
+  App.state = st; App.recvAt = Date.now();
+  const key = st.round + ':' + st.phase;
+  if (key !== ui.roundKey) {
+    ui.roundKey = key; ui.sel = null; ui.sel2 = []; ui.jokerOpen = false;
+    if (st.phase === 'play') { ui.draft.guess = ''; ui.draft.joker = ''; }
+  }
+  maybePlay(st, 'state');
+  render();
+}
+
+// ---------- Rendern ----------
+function render() {
+  const f = document.activeElement; let fk = null, ss = null;
+  if (f && f.dataset && f.dataset.d) { fk = f.dataset.d; ss = [f.selectionStart, f.selectionEnd]; }
+  const root = $('#app'); if (!root) return;
+  root.innerHTML = App.role === 'host' ? hostView() : App.role === 'player' ? playerView() : landingView();
+  if (fk) { const el = root.querySelector('[data-d="' + fk + '"]'); if (el) { el.focus(); try { el.setSelectionRange(ss[0], ss[1]); } catch (e) { } } }
+}
+function errBox() { return ui.err ? '<div class="err">' + esc(ui.err) + '</div>' : ''; }
+function dval(k, def) { return esc(ui.draft[k] != null ? ui.draft[k] : (def || '')); }
+function scoreboard(st, you) {
+  const rows = st.players.map(p => '<div class="srow' + (p.judge ? ' judge' : '') + (p.connected ? '' : ' off') + '"><span>' + (p.judge ? '⚖️ ' : '') + esc(p.name) + '</span><b>' + p.points + '</b></div>').join('');
+  return '<div class="score">' + rows + '</div>';
+}
+
+function landingView() {
+  const hash = (location.hash || '').replace('#', '').toUpperCase().slice(0, 4);
+  const room = hash || (function () { try { return sessionStorage.getItem('ls_room') || ''; } catch (e) { return ''; } })();
+  return '<div class="wrap narrow"><h1>🎧 Kopfkino-<br>Beats</h1>' +
+    '<p class="sub">Zu jedem Song die passende Situation. Der Richter entscheidet. Ab 18.</p>' + errBox() +
+    '<div class="panel"><h2>Mitspielen</h2>' +
+    '<label>Dein Name</label><input data-d="name" maxlength="18" autocomplete="nickname" value="' + dval('name', store('ls_name') || '') + '">' +
+    '<label>Raumcode</label><input data-d="code" maxlength="4" autocapitalize="characters" class="code" value="' + dval('code', room) + '">' +
+    '<button class="btn" data-a="join">Beitreten</button></div>' +
+    '<div class="panel"><h2>Neuen Raum erstellen</h2><p class="mut">Für das Gerät am Tisch (Laptop, Tablet, Handy mit Box). Dort läuft die Musik, die anderen spielen mit ihrem Handy.</p>' +
+    '<button class="btn alt" data-a="create">Raum erstellen</button></div>' +
+    (App.status ? '<p class="mut">' + esc(App.status) + '</p>' : '') + '</div>';
+}
+
+// ----- Host -----
+function hostView() {
+  const st = App.table; if (!st) return '<div class="wrap"><p>…</p></div>';
+  const tabs = App.localPlayer ? '<div class="tabs"><button class="' + (ui.tab === 'table' ? 'on' : '') + '" data-a="tab" data-v="table">📺 Tisch</button><button class="' + (ui.tab === 'me' ? 'on' : '') + '" data-a="tab" data-v="me">📱 Meine Karten</button></div>' : '';
+  const head = '<header><div class="logo">🎧 Kopfkino-Beats</div><div class="chip">Raum <b>' + esc(App.code) + '</b></div></header>';
+  const body = (App.localPlayer && ui.tab === 'me' && App.state) ? phoneBody(App.state, true) : tableBody(st);
+  return head + tabs + '<div class="wrap">' + errBox() + body + '</div>';
+}
+function joinUrl() { return location.origin + location.pathname + '#' + App.code; }
+function qrSvg(text) {
+  try { if (typeof qrcode === 'undefined') return ''; const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 5, margin: 2 }); } catch (e) { return ''; }
+}
+function settingsPanel(s) {
+  const opt = (v, cur, label) => '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + label + '</option>';
+  const pls = Object.entries(PLAYLISTS).map(([k, p]) => opt(k, s.playlist, p.name)).join('') + opt('mix', s.playlist, 'Alles gemischt') + opt('eigene', s.playlist, 'Eigene Liste');
+  return '<div class="panel"><h2>Einstellungen</h2><div class="grid">' +
+    '<div><label>Variante</label><select data-s="mode">' + opt('familie', s.mode, 'Familienfreundlich') + opt('derb', s.mode, '🔞 Derb (ab 18)') + opt('mix', s.mode, '🔞 Gemischt (ab 18)') + '</select></div>' +
+    '<div><label>Playlist</label><select data-s="playlist">' + pls + '</select></div>' +
+    '<div><label>Spielende</label><select data-s="endMode">' + opt('rounds', s.endMode, 'Nach Richter-Runden') + opt('points', s.endMode, 'Bei Zielpunkten') + '</select></div>' +
+    (s.endMode === 'rounds' ? '<div><label>Richter-Runden pro Person</label><select data-s="rounds" data-n="1">' + [1, 2, 3].map(n => opt(n, s.rounds, n + '×')).join('') + '</select></div>'
+      : '<div><label>Zielpunkte</label><select data-s="points" data-n="1">' + [5, 8, 10, 15, 20].map(n => opt(n, s.points, n)).join('') + '</select></div>') +
+    '<div><label>Zeit zum Legen</label><select data-s="timer" data-n="1">' + [0, 30, 45, 60, 90].map(n => opt(n, s.timer, n ? n + ' s' : 'ohne Limit')).join('') + '</select></div>' +
+    '<div><label>Musik läuft auf</label><select data-s="audio">' + opt('host', s.audio, 'Tisch-Gerät') + opt('all', s.audio, 'Allen Handys') + '</select></div>' +
+    '</div>' +
+    '<label class="chk"><input type="checkbox" data-s="vote"' + (s.vote ? ' checked' : '') + '> Publikumsvotum (Richter nominiert 2, die Gruppe entscheidet; ab 4 Karten)</label>' +
+    '<label class="chk"><input type="checkbox" data-s="guessBonus"' + (s.guessBonus ? ' checked' : '') + '> Bonuspunkt fürs Erkennen von Titel oder Künstler</label>' +
+    (s.playlist === 'eigene' ? '<label>Eigene Songliste (eine Zeile pro Song: Titel - Künstler)</label><textarea data-d="custom" data-s="customList" rows="6" placeholder="Dancing Queen - ABBA">' + dval('custom', s.customList) + '</textarea>' : '') +
+    '</div>';
+}
+function tableBody(st) {
+  const ps = st.players;
+  const sb = scoreboard(st);
+  const hostBar = '<div class="bar"><button class="ghost" data-a="replay">🔁 Song nochmal</button><button class="ghost" data-a="skip">⏭ Runde überspringen</button></div>';
+  const audioBtn = ui.audioBlocked ? '<button class="btn" data-a="replay">▶ Tippen, um Musik zu starten</button>' : '';
+  const nt = st.notice ? '<p class="mut">' + esc(st.notice) + '</p>' : '';
+  switch (st.phase) {
+    case 'lobby': {
+      const act = ps.filter(p => p.connected).length;
+      const list = ps.map(p => '<div class="pl">' + esc(p.name) + (p.host ? ' <span class="mut">(am Tisch)</span>' : '') + (p.hasOwn ? ' ✍️' : '') + (p.host ? '' : ' <button class="x" data-a="kick" data-n="' + esc(p.name) + '">✕</button>') + '</div>').join('') || '<p class="mut">Noch niemand da.</p>';
+      const mine = App.localPlayer ? '' : '<div class="panel"><h3>Selbst mitspielen?</h3><p class="mut">Dann nutzt du dieses Fenster auch als dein Handy (Tab „Meine Karten“).</p><input data-d="hostname" maxlength="18" placeholder="Dein Name" value="' + dval('hostname', store('ls_name') || '') + '"><button class="btn alt" data-a="hostjoin">Ich spiele mit</button></div>';
+      return '<div class="lobby"><div class="join"><div class="mut">Mit dem Handy beitreten:</div><div class="bigcode">' + esc(App.code) + '</div><div class="mut small">' + esc(joinUrl()) + '</div><div class="qr">' + qrSvg(joinUrl()) + '</div></div>' +
+        '<div><div class="panel"><h2>Spieler (' + act + ')</h2>' + list + '<p class="mut small">Dieses Fenster muss während des Spiels offen bleiben.</p></div>' + mine +
+        (ui.startErr ? '<div class="err">' + esc(ui.startErr) + '</div>' : '') +
+        '<button class="btn big" data-a="start">Spiel starten</button></div></div>' + settingsPanel(st.settings);
+    }
+    case 'loading': return '<div class="stage"><div class="bigemoji">🎵</div><h2>Song wird gesucht…</h2>' + nt + '</div>' + sb + hostBar;
+    case 'play': {
+      const chips = ps.filter(p => !p.judge).map(p => '<span class="chipx ' + (p.submitted ? 'ok' : '') + '">' + (p.submitted ? '✓ ' : '') + esc(p.name) + '</span>').join('');
+      return '<div class="stage"><div class="eq"><i></i><i></i><i></i><i></i><i></i></div><h2>Der Song läuft!</h2><p>Richter: <b>' + esc(st.judgeName) + '</b></p>' +
+        '<p class="mut">Legt die Karte, die am besten dazu passt.</p>' + (st.leftMs ? '<div class="timer" data-cd="' + st.leftMs + '"></div>' : '') +
+        '<div class="chips">' + chips + '</div>' + audioBtn + '</div>' + sb + hostBar;
+    }
+    case 'judge': case 'vote': {
+      const voting = st.phase === 'vote';
+      const cards = st.subs.map((t, i) => '<div class="tcard ' + (voting && st.nominated.includes(i) ? 'nom' : (voting ? 'dim' : '')) + '"><span class="no">' + (i + 1) + '</span>' + esc(t) + '</div>').join('');
+      const info = voting ? '<p>Die Gruppe stimmt ab: <b>' + st.votedCount + ' / ' + st.eligibleCount + '</b></p>' : '<p><b>' + esc(st.judgeName) + '</b> ' + (st.needsVote ? 'nominiert zwei Favoriten.' : 'wählt den Gewinner.') + '</p>';
+      return '<div class="stage"><h2>' + (voting ? 'Abstimmung' : 'Die Karten') + '</h2>' + info + (voting && st.leftMs ? '<div class="timer" data-cd="' + st.leftMs + '"></div>' : '') + '</div><div class="tcards">' + cards + '</div>' + audioBtn + sb + hostBar;
+    }
+    case 'reveal': {
+      const r = st.result;
+      const song = st.song ? '<div class="songbox">' + (st.song.art ? '<img src="' + esc(st.song.art) + '" alt="">' : '') + '<div><b>' + esc(st.song.title) + '</b><br><span class="mut">' + esc(st.song.artist) + '</span></div></div>' : '';
+      const nextBtn = '<button class="btn big" data-a="next">' + (st.over ? '🏆 Siegerehrung' : 'Nächste Runde') + '</button>';
+      if (r && r.none) return '<div class="stage"><h2>Niemand hat gelegt.</h2></div>' + song + nextBtn + sb;
+      const all = st.subs.map((t, i) => '<div class="tcard ' + (i === r.winnerIdx ? 'win' : 'dim') + '"><span class="no">' + (i + 1) + '</span>' + esc(t) + '<div class="by">' + esc(st.authors[i].name) + (st.authors[i].joker ? ' · Joker' : '') + '</div></div>').join('');
+      return '<div class="stage"><h2>🏆 ' + esc(r.winnerName) + ' gewinnt die Runde! (+' + r.gain + ')</h2>' + (r.how === 'vote' ? '<p class="mut">Entscheidung der Gruppe</p>' : '') +
+        (r.guessers.length ? '<p>🎯 Richtig geraten: ' + r.guessers.map(esc).join(', ') + ' (+1)</p>' : '') + '</div>' + song + '<div class="tcards">' + all + '</div>' + nextBtn + sb;
+    }
+    case 'end': {
+      const rank = ps.slice().sort((a, b) => b.points - a.points);
+      const rows = rank.map((p, i) => '<div class="rank r' + i + '"><span>' + ['🥇', '🥈', '🥉'][i] + (i > 2 ? (i + 1) + '.' : '') + ' ' + esc(p.name) + '</span><b>' + p.points + '</b></div>').join('');
+      return '<div class="stage"><h2>🎉 Das war’s!</h2><p>Gewinner: <b>' + esc(rank[0].name) + '</b></p></div><div class="panel">' + rows + '</div><button class="btn big" data-a="newgame">Neue Partie</button>';
+    }
+  }
+  return '';
+}
+
+// ----- Spieler (Handy) -----
+function playerView() {
+  const st = App.state;
+  const head = '<header><div class="logo">🎧 Kopfkino-Beats</div><div class="chip">Raum <b>' + esc(App.code) + '</b></div></header>';
+  if (!st) return head + '<div class="wrap"><div class="stage"><div class="bigemoji">📡</div><h2>' + esc(App.status || 'Verbinde…') + '</h2></div></div>';
+  return head + '<div class="wrap">' + (App.status ? '<div class="err">' + esc(App.status) + '</div>' : '') + errBox() + phoneBody(st, false) + '</div>';
+}
+function phoneBody(st, isHost) {
+  const y = st.you; if (!y) return '';
+  const s = st.settings;
+  const sb = scoreboard(st);
+  const audioBtn = ui.audioBlocked && s.audio === 'all' ? '<button class="btn" data-a="replay">▶ Musik starten</button>' : '';
+  const status = '<div class="me">' + esc(y.name) + ' · <b>' + y.points + ' Punkte</b></div>';
+  switch (st.phase) {
+    case 'lobby': {
+      const ph = ['z. B. Wenn der Wecker nach 3 Stunden Schlaf klingelt', 'z. B. Mein Gesicht beim Blick auf den Kontostand', 'z. B. Wenn die Schwiegermutter „nur kurz“ vorbeikommt'];
+      const inputs = [0, 1, 2].map(i => '<input data-d="own' + i + '" maxlength="140" placeholder="' + ph[i] + '" value="' + dval('own' + i, y.own[i] || '') + '">').join('');
+      return status + '<div class="stage"><h2>Gleich geht’s los!</h2><p class="mut">Warte, bis der Tisch startet.</p></div>' +
+        '<div class="panel"><h3>✍️ Eigene Karten (optional)</h3><p class="mut">Schreibe bis zu 3 Situationen, die ins Spiel kommen. Sie sind für die Gruppe anonym.</p>' + inputs + '<button class="btn alt" data-a="owncards">Speichern</button>' + (y.own.length ? '<p class="mut">' + y.own.length + ' Karte(n) gespeichert ✓</p>' : '') + '</div>' + sb;
+    }
+    case 'loading': return status + '<div class="stage"><div class="bigemoji">🎵</div><h2>Song wird gesucht…</h2></div>' + sb;
+    case 'play': {
+      const cd = st.leftMs ? '<div class="timer" data-cd="' + st.leftMs + '"></div>' : '';
+      if (y.isJudge) return status + '<div class="stage"><div class="eq"><i></i><i></i><i></i><i></i><i></i></div><h2>Du bist Richter ⚖️</h2><p class="mut">Hör zu. Die anderen legen jetzt ihre Karten.</p>' + cd + '<p>' + st.players.filter(p => p.submitted).length + ' von ' + (st.players.length - 1) + ' abgegeben</p></div>' + audioBtn + replayBtn(isHost) + sb;
+      if (y.submitted) return status + '<div class="stage"><div class="bigemoji">✅</div><h2>Karte abgegeben</h2><p class="mut">Warte auf die anderen…</p>' + cd + '</div>' + audioBtn + sb;
+      const hand = y.hand.map((c, i) => '<button class="card ' + (ui.sel === i ? 'sel' : '') + '" data-a="sel" data-i="' + i + '">' + esc(c) + '</button>').join('');
+      const joker = y.jokerCd > 0 ? '<button class="ghost" disabled>✍️ Joker wieder in ' + y.jokerCd + ' Runden</button>'
+        : (ui.jokerOpen ? '<div class="panel"><label>Deine eigene Situation</label><textarea data-d="joker" rows="2" maxlength="140" placeholder="Schreib etwas Passendes…">' + dval('joker') + '</textarea><button class="btn" data-a="joker">Joker legen</button> <button class="ghost" data-a="jokerclose">Abbrechen</button></div>' : '<button class="ghost" data-a="jokeropen">✍️ Joker: eigene Situation schreiben</button>');
+      const guess = s.guessBonus ? '<input data-d="guess" maxlength="80" placeholder="🎯 Song erkannt? Titel oder Künstler (+1 Punkt)" value="' + dval('guess') + '">' : '';
+      return status + '<div class="stage slim"><h2>Welche Karte passt zum Song?</h2>' + cd + '</div>' + audioBtn + '<div class="hand">' + hand + '</div>' + guess +
+        '<button class="btn big" data-a="submit"' + (ui.sel == null ? ' disabled' : '') + '>Karte abgeben</button><div class="bar">' + joker +
+        '<button class="ghost" data-a="swap"' + (y.swapped ? ' disabled' : '') + '>🔄 Neue Karten' + (y.points > 0 ? ' (−1 Punkt)' : '') + '</button></div>' + sb;
+    }
+    case 'judge': {
+      const mark = i => (y.mySub === i ? ' mine' : '');
+      if (y.isJudge) {
+        const nom = st.needsVote;
+        const cards = st.subs.map((t, i) => '<button class="card ' + ((nom ? ui.sel2.includes(i) : ui.sel === i) ? 'sel' : '') + '" data-a="' + (nom ? 'sel2' : 'sel') + '" data-i="' + i + '">' + esc(t) + '</button>').join('');
+        const ok = nom ? ui.sel2.length === 2 : ui.sel != null;
+        return status + '<div class="stage slim"><h2>' + (nom ? 'Wähle 2 Favoriten' : 'Wähle den Gewinner') + '</h2><p class="mut">Lies die Karten vor und entscheide.</p></div>' + audioBtn + replayBtn(isHost) + '<div class="hand">' + cards + '</div>' +
+          '<button class="btn big" data-a="' + (nom ? 'nominate' : 'pick') + '"' + (ok ? '' : ' disabled') + '>' + (nom ? 'Diese 2 nominieren' : 'Gewinner küren') + '</button>' + sb;
+      }
+      const cards = st.subs.map((t, i) => '<div class="card ro' + mark(i) + '">' + esc(t) + (y.mySub === i ? '<div class="by">deine Karte</div>' : '') + '</div>').join('');
+      return status + '<div class="stage slim"><h2>' + esc(st.judgeName) + ' entscheidet…</h2></div><div class="hand">' + cards + '</div>' + sb;
+    }
+    case 'vote': {
+      const cards = st.nominated.map(i => '<button class="card ' + (y.myVote === i ? 'sel' : '') + '" data-a="vote" data-i="' + i + '"' + (y.canVote && y.myVote == null ? '' : ' disabled') + '>' + esc(st.subs[i]) + (y.mySub === i ? '<div class="by">deine Karte</div>' : '') + '</button>').join('');
+      const msg = y.isJudge ? 'Die Gruppe stimmt ab.' : y.canVote ? (y.myVote == null ? 'Welche Karte passt besser?' : 'Danke, Stimme abgegeben.') : 'Deine Karte ist nominiert. Du darfst nicht abstimmen.';
+      return status + '<div class="stage slim"><h2>Abstimmung</h2><p>' + msg + '</p><p class="mut">' + st.votedCount + ' / ' + st.eligibleCount + '</p>' + (st.leftMs ? '<div class="timer" data-cd="' + st.leftMs + '"></div>' : '') + '</div><div class="hand">' + cards + '</div>' + sb;
+    }
+    case 'reveal': {
+      const r = st.result;
+      const song = st.song ? '<div class="songbox">' + (st.song.art ? '<img src="' + esc(st.song.art) + '" alt="">' : '') + '<div><b>' + esc(st.song.title) + '</b><br><span class="mut">' + esc(st.song.artist) + '</span></div></div>' : '';
+      const nextBtn = (y.isJudge || isHost) ? '<button class="btn big" data-a="next">' + (st.over ? '🏆 Siegerehrung' : 'Nächste Runde') + '</button>' : '<p class="mut center">Warte auf ' + esc(st.judgeName) + '…</p>';
+      if (r && r.none) return status + '<div class="stage"><h2>Niemand hat gelegt.</h2></div>' + song + nextBtn + sb;
+      const win = st.players.find(p => p.name === r.winnerName);
+      return status + '<div class="stage"><h2>🏆 ' + esc(r.winnerName) + ' (+' + r.gain + ')</h2><div class="card win ro">' + esc(r.text) + '</div>' + (r.guessers.length ? '<p>🎯 Richtig geraten: ' + r.guessers.map(esc).join(', ') + '</p>' : '') + '</div>' + song + nextBtn + sb;
+    }
+    case 'end': {
+      const rank = st.players.slice().sort((a, b) => b.points - a.points);
+      const rows = rank.map((p, i) => '<div class="rank r' + i + '"><span>' + ['🥇', '🥈', '🥉'][i] + (i > 2 ? (i + 1) + '.' : '') + ' ' + esc(p.name) + '</span><b>' + p.points + '</b></div>').join('');
+      return '<div class="stage"><h2>🎉 Das war’s!</h2><p>Gewinner: <b>' + esc(rank[0].name) + '</b></p></div><div class="panel">' + rows + '</div>' + (isHost ? '<button class="btn big" data-a="newgame">Neue Partie</button>' : '<p class="mut center">Der Tisch startet die nächste Partie.</p>');
+    }
+  }
+  return '';
+}
+function replayBtn(isHost) { return '<div class="bar"><button class="ghost" data-a="replay">🔁 Song nochmal hören</button></div>'; }
+
+// ---------- Ereignisse ----------
+document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.d; if (k) ui.draft[k] = e.target.value; });
+document.addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.s;
+  if (!k || !App.game) return;
+  let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  if (e.target.dataset.n) v = Number(v);
+  if (k === 'customList') ui.draft.custom = v;
+  App.game.setSettings({ [k]: v });
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  const a = b.dataset.a, g = App.game, i = b.dataset.i != null ? Number(b.dataset.i) : null;
+  switch (a) {
+    case 'create': return createRoom();
+    case 'join': return joinRoom(ui.draft.code != null ? ui.draft.code : ($('[data-d="code"]') || {}).value, ui.draft.name != null ? ui.draft.name : ($('[data-d="name"]') || {}).value);
+    case 'tab': ui.tab = b.dataset.v; return render();
+    case 'hostjoin': return joinLocal(ui.draft.hostname != null ? ui.draft.hostname : (store('ls_name') || ''));
+    case 'kick': { const p = g.players.find(x => x.name === b.dataset.n); if (p) g.kick(p.id); return; }
+    case 'start': ui.startErr = g.start() ? '' : 'Es braucht mindestens 3 Spieler im Raum.'; return render();
+    case 'skip': return g.skipRound();
+    case 'next': return App.role === 'host' && ui.tab === 'table' ? g.next(null) : sendHost({ t: 'next' });
+    case 'newgame': return g.newGame();
+    case 'replay': return sendHost({ t: 'replay' }), Aud.unlock(), (App.role === 'host' || App.state && App.state.settings.audio === 'all') && Aud.replay();
+    case 'sel': ui.sel = ui.sel === i ? null : i; return render();
+    case 'sel2': { const k = ui.sel2.indexOf(i); if (k >= 0) ui.sel2.splice(k, 1); else if (ui.sel2.length < 2) ui.sel2.push(i); else { ui.sel2.shift(); ui.sel2.push(i); } return render(); }
+    case 'submit': sendHost({ t: 'submit', idx: ui.sel, guess: ui.draft.guess || '' }); ui.sel = null; return;
+    case 'jokeropen': ui.jokerOpen = true; return render();
+    case 'jokerclose': ui.jokerOpen = false; return render();
+    case 'joker': { const t = (ui.draft.joker || '').trim(); if (t.length < 3) return; sendHost({ t: 'submit', joker: t, guess: ui.draft.guess || '' }); ui.jokerOpen = false; return; }
+    case 'swap': return sendHost({ t: 'swap' });
+    case 'pick': return sendHost({ t: 'pick', i: ui.sel });
+    case 'nominate': return sendHost({ t: 'nominate', a: ui.sel2[0], b: ui.sel2[1] });
+    case 'vote': return sendHost({ t: 'vote', i });
+    case 'owncards': return sendHost({ t: 'groupcards', cards: [ui.draft.own0, ui.draft.own1, ui.draft.own2].map(x => x != null ? x : '') });
+  }
+});
+setInterval(() => {
+  document.querySelectorAll('[data-cd]').forEach(el => {
+    const left = Math.max(0, Number(el.dataset.cd) - (Date.now() - App.recvAt));
+    el.textContent = Math.ceil(left / 1000) + ' s';
+  });
+}, 250);
+window.addEventListener('hashchange', () => { if (!App.role) render(); });
+render();
+
+</script>
+</body>
+</html>
